@@ -242,9 +242,11 @@ func TestSFTPDeepSearchReusesReadItemsAcrossQueryModesAndCase(t *testing.T) {
 
 func TestSFTPFilterModeControlsInDockedPanel(t *testing.T) {
 	state, session, _, _ := openTestSFTP(t)
-	state.Click(hitSFTPFilterToggle)
 	view := session.files
 	folder := &view.sftpFolder
+	if !folder.filterOpen {
+		t.Fatal("the docked filter should start open")
+	}
 	replaceSFTPFilter(t, state, session, false, "*.txt")
 	if len(folder.rows) != 0 {
 		t.Fatalf("normal filter matched %v for *.txt", sortedFilterNames(folder.rows))

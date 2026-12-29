@@ -407,7 +407,7 @@ func (state *State) openSFTP(session *Session) {
 	saved := savedHistoryFor(session)
 	if session != nil && session.isLocal() && session.files == nil {
 		view := &sftpView{local: true, localOnly: true}
-		view.lfolder.showHidden = state.sftpLocalShowHidden
+		state.seedSFTPFolderOptions(view)
 		view.adoptHistory(saved)
 		view.selected, view.lfolder.selected = -1, -1
 		session.files = view
@@ -423,8 +423,7 @@ func (state *State) openSFTP(session *Session) {
 			view := &sftpView{busy: true, operation: sftpclient.OperationList, approximate: true}
 			view.adoptHistory(saved)
 			view.startListingStatus(state.messages.SFTPLoading)
-			view.sftpFolder.showHidden = state.sftpShowHidden
-			view.lfolder.showHidden = state.sftpLocalShowHidden
+			state.seedSFTPFolderOptions(view)
 			view.transferServer, view.transferAddress = session.Title, session.Address
 			view.transferHost = transferHostFor(session)
 			view.selected, view.lfolder.selected = -1, -1
@@ -534,8 +533,7 @@ func (state *State) openSFTP(session *Session) {
 	view := &sftpView{busy: true, operation: sftpclient.OperationList}
 	view.adoptHistory(saved)
 	view.startListingStatus(state.messages.SFTPLoading)
-	view.sftpFolder.showHidden = state.sftpShowHidden
-	view.lfolder.showHidden = state.sftpLocalShowHidden
+	state.seedSFTPFolderOptions(view)
 	view.transferServer, view.transferAddress = session.Title, session.Address
 	view.transferHost = transferHostFor(session)
 	view.selected, view.lfolder.selected = -1, -1
@@ -1138,6 +1136,16 @@ func (view *sftpView) active() *sftpFolder {
 		return &view.lfolder
 	}
 	return &view.sftpFolder
+}
+
+// seedSFTPFolderOptions applies the defaults every newly opened file pane
+// starts with. The name filter row is open by default, so the "Filter current
+// directory" menu item starts checked; Escape or the menu can still close it.
+func (state *State) seedSFTPFolderOptions(view *sftpView) {
+	view.lfolder.showHidden = state.sftpLocalShowHidden
+	view.sftpFolder.showHidden = state.sftpShowHidden
+	view.lfolder.filterOpen = true
+	view.sftpFolder.filterOpen = true
 }
 
 // startListingStatus shows a listing message and remembers it, so the listing

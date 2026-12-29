@@ -98,8 +98,7 @@ func containerConnection(session *Session) Connection {
 
 func (state *State) newSessionContainerView(session *Session, location *sftpContainerLocation) *sftpView {
 	view := &sftpView{container: true, local: false}
-	view.sftpFolder.showHidden = state.sftpShowHidden
-	view.lfolder.showHidden = state.sftpLocalShowHidden
+	state.seedSFTPFolderOptions(view)
 	view.selected, view.lfolder.selected = -1, -1
 	view.transferServer = location.name
 	view.transferAddress = session.Address

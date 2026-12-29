@@ -770,7 +770,7 @@ func (w *sftpWindow) newLocalPaneTab(side int, initialPath string) *sftpPaneTab 
 		local:     true,
 		localOnly: true,
 	}
-	view.lfolder.showHidden = state.sftpLocalShowHidden
+	state.seedSFTPFolderOptions(view)
 	view.lfolder.selected = -1
 	view.selected = -1
 	tab.view = view
@@ -801,8 +801,7 @@ func (w *sftpWindow) newRemotePaneTab(side int, source Session, ownsConnection b
 		operation: sftpclient.OperationList,
 	}
 	view.startListingStatus(state.messages.SFTPLoading)
-	view.sftpFolder.showHidden = state.sftpShowHidden
-	view.lfolder.showHidden = state.sftpLocalShowHidden
+	state.seedSFTPFolderOptions(view)
 	view.transferServer, view.transferAddress = source.Title, source.Address
 	view.transferHost = transferHostFor(&source)
 	view.selected, view.lfolder.selected = -1, -1

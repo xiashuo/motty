@@ -970,7 +970,9 @@ func TestDockedFilesPanelEventsGoThroughTheWorkbenchPage(t *testing.T) {
 		t.Fatalf("arrow moved the List to row %d, want 0", folder.list.Selected())
 	}
 
-	state.Click(hitSFTPFilterToggle)
+	if !folder.filterOpen {
+		t.Fatal("the docked filter should start open")
+	}
 	state.Paint(&canvas, size)
 	if !state.contextPanelHit(hitSFTPFilter) {
 		t.Fatal("the filter is not part of the docked panel")
