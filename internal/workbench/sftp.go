@@ -748,7 +748,9 @@ func (state *State) showFilesPanel(session *Session) {
 	state.save()
 }
 
-// hideFilesPanel closes the file panel and lets an idle connection go.
+// hideFilesPanel closes the file panel and suspends its idle worker, keeping
+// the listed folders so reopening the panel redraws them without a full reload.
+// A local-only panel has no remote connection to keep and is still released.
 func (state *State) hideFilesPanel(session *Session) {
 	state.closePanelContainerMenu()
 	sid := state.activeSessionID
@@ -756,7 +758,11 @@ func (state *State) hideFilesPanel(session *Session) {
 		sid = session.ID
 	}
 	state.closeDetachedSidePanelForSession(sidePanelFiles, sid)
-	state.releaseIdleSFTP(session)
+	if session != nil && session.files != nil && session.files.localOnly {
+		state.releaseIdleSFTP(session)
+	} else {
+		state.suspendIdleSFTP(session)
+	}
 	state.collapseFilesPanel()
 }
 

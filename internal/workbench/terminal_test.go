@@ -691,6 +691,46 @@ func TestASuspendedPanelStillClosesWithItsTab(t *testing.T) {
 	}
 }
 
+// Hiding the files panel suspends its idle worker without dropping the listed
+// folders, so reopening the panel redraws the cached rows instead of reloading.
+func TestHidingFilesPanelKeepsListedFoldersForReopen(t *testing.T) {
+	state, session, _, _ := openTestSFTP(t)
+	view := session.files
+	rows := len(view.rows)
+	if rows == 0 {
+		t.Fatal("no rows listed before hiding")
+	}
+	if !state.filesPanelShown() {
+		t.Fatal("files panel was not shown")
+	}
+	state.Click(hitSFTPOpen)
+	if state.filesPanelShown() {
+		t.Fatal("files panel stayed shown")
+	}
+	if session.files != view {
+		t.Fatal("hiding the panel dropped its view")
+	}
+	if view.worker != nil {
+		t.Fatal("hiding the panel left its worker running")
+	}
+	if len(view.rows) != rows {
+		t.Fatalf("hiding the panel changed listed rows from %d to %d", rows, len(view.rows))
+	}
+	state.Click(hitSFTPOpen)
+	if !state.filesPanelShown() {
+		t.Fatal("files panel did not reopen")
+	}
+	if session.files != view {
+		t.Fatal("reopening the panel replaced the cached view")
+	}
+	if len(view.rows) != rows {
+		t.Fatalf("reopening the panel dropped listed rows from %d to %d", rows, len(view.rows))
+	}
+	if view.status.text == state.messages.SFTPLoading {
+		t.Fatalf("reopening the panel showed a full reload status: %q", view.status.text)
+	}
+}
+
 // exitStatus is a stand-in for *ssh.ExitError.
 type exitStatus struct{ code int }
 
@@ -1504,6 +1544,7 @@ func TestTerminalEscapeWithOpenSFTPDoesNotCloseSFTP(t *testing.T) {
 	if session.files == nil {
 		t.Fatal("SFTP panel failed to open")
 	}
+	waitSFTP(t, state, session, func(view *sftpView) bool { return !view.busy && len(view.prefetching) == 0 })
 
 	shell.input = nil
 	result := key(state, 0, gfx.KeyEvent{Key: gfx.KeyEscape})
@@ -1517,18 +1558,22 @@ func TestTerminalEscapeWithOpenSFTPDoesNotCloseSFTP(t *testing.T) {
 		t.Fatalf("shell input = %q, want Escape (\\x1b)", got)
 	}
 
-	// Pressing Escape while focused inside the SFTP panel should still close it.
+	// Pressing Escape while focused inside the SFTP panel should still close it,
+	// keeping the listed folders for the next open while releasing its worker.
 	result = state.Key(gfx.KeyEvent{Key: gfx.KeyEscape, Target: hitSFTPEntryList.At(0)})
 	if !result.Handled {
 		t.Fatal("Escape inside SFTP panel was not handled")
 	}
-	if session.files != nil {
-		t.Fatal("Escape inside SFTP panel did not close the panel")
+	if session.files == nil {
+		t.Fatal("Escape inside SFTP panel dropped the cached file view")
+	}
+	if session.files.worker != nil {
+		t.Fatal("Escape inside SFTP panel left its worker running")
 	}
 }
 
 // The terminal is the only focus that keeps its Escape; away from it the panel
-// still closes.
+// still closes and keeps its cached view.
 func TestEscapeOutsideThePanelStillClosesIt(t *testing.T) {
 	state, _, _, _ := liveSession(t)
 	session := &state.sessions[0]
@@ -1536,12 +1581,16 @@ func TestEscapeOutsideThePanelStillClosesIt(t *testing.T) {
 	if session.files == nil {
 		t.Fatal("SFTP panel failed to open")
 	}
+	waitSFTP(t, state, session, func(view *sftpView) bool { return !view.busy && len(view.prefetching) == 0 })
 	workspace := state.deck.ActiveWorkspace()
 	if result := state.Key(gfx.KeyEvent{Key: gfx.KeyEscape, Target: hitTabList.At(int(workspace))}); !result.Handled {
 		t.Fatal("Escape outside the panel was not handled")
 	}
-	if session.files != nil {
-		t.Fatal("Escape outside the panel did not close it")
+	if session.files == nil {
+		t.Fatal("Escape outside the panel dropped the cached file view")
+	}
+	if session.files.worker != nil {
+		t.Fatal("Escape outside the panel left its worker running")
 	}
 }
 
