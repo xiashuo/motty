@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"path"
 	"runtime"
 	"strconv"
 	"strings"
@@ -97,14 +98,15 @@ const (
 // touched only on the window thread: output arrives through Drain, input leaves
 // through Write, and neither blocks.
 type terminal struct {
-	commandDraft      *ui.Field
-	draftRecall       *draftRecall
-	commandFilter     terminalCommandFilter
-	expect            *expectRun
-	expectResult      string
-	expectResultUntil time.Duration
-	expectGuard       bool // after handoff, ignore stale automation until the next manual submission
-	screen            *term.Terminal
+	commandDraft         *ui.Field
+	commandDraftInterval *ui.Field
+	draftRecall          *draftRecall
+	commandFilter        terminalCommandFilter
+	expect               *expectRun
+	expectResult         string
+	expectResultUntil    time.Duration
+	expectGuard          bool // after handoff, ignore stale automation until the next manual submission
+	screen               *term.Terminal
 	// commandView owns only the optional presentation of shell command blocks.
 	// screen remains the source of every cell and every live-screen coordinate.
 	commandView terminalCommandView
@@ -397,6 +399,7 @@ type terminal struct {
 	idlePayload  []byte
 	idleStop     func()
 	idleTimerAt  time.Duration
+	idleGen      uint64
 	// idleConsole says this shell's channel is a console whose command line waits
 	// for a line by construction, so the probe needs no prompt proof; see
 	// idleKeepAliveConsole.
@@ -881,6 +884,16 @@ func (state *State) configureTerminal(session *Session) {
 			} else if t.submittedLines > 0 {
 				t.submittedLines--
 			}
+			return
+		}
+		if current.hasServer() && promptID == "pty" &&
+			!t.injection.childDirectory && !t.folderIntegrationSeen &&
+			current.containerCommand == "" && validSyncDirectory(cwd.Path) {
+			if directory := path.Clean(cwd.Path); directory != current.startDirectory {
+				current.startDirectory = directory
+				state.terminalDirectoryDirty = true
+			}
+			state.acceptTerminalDirectory(current, cwd, false)
 			return
 		}
 		if current.host.Protocol == protocolADB {
@@ -2052,7 +2065,7 @@ func (state *State) openShell(session *Session) {
 		return // its session is being looked for first
 	}
 	size := state.terminalSize(t.screen.Size())
-	config := sshconn.ShellConfig{Cols: size.Cols, Rows: size.Rows, PixelWidth: size.PixelWidth, PixelHeight: size.PixelHeight, Notify: state.notifyFor(session), Command: session.containerCommand, Sudo: session.containerSudo, SudoPassword: session.containerSudoPassword, Erase: session.host.DeleteKeys.EraseByte()}
+	config := sshconn.ShellConfig{Cols: size.Cols, Rows: size.Rows, PixelWidth: size.PixelWidth, PixelHeight: size.PixelHeight, Notify: state.notifyFor(session), Command: session.containerCommand, CommandArgv: session.containerArgv, Sudo: session.containerSudo, SudoPassword: session.containerSudoPassword, Erase: session.host.DeleteKeys.EraseByte()}
 	// Local directory restoration needs reports even with file-panel following
 	// off. SSH also needs reports for automatic completion, independently of
 	// file-panel following and path tabs. A host confined to the interactive
@@ -3735,6 +3748,9 @@ func (state *State) terminalKeyWithBroadcast(session *Session, event gfx.KeyEven
 			return state.terminalKeyPerPane(session, event)
 		}
 	case gfx.KeyBackspace, gfx.KeyDelete:
+		if event.Key == gfx.KeyBackspace && event.Modifiers == 0 && !event.Release && state.deleteInputSelection(session) {
+			return gfx.EventResult{Handled: true, Repaint: true}
+		}
 		return state.terminalKeyPerPane(session, event)
 	}
 	var bytes []byte
