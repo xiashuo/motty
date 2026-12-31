@@ -904,18 +904,20 @@ func (state *State) declareAIPanelBody() {
 		panel.body = aiBody{newChat: newChat, history: history}
 	}
 	ui.Column().Fill().DrawOver(panel.overDraw).Children(func() {
-		// The title row: shown only when docked in the main window. Detached AI
-		// windows hoist the title and New/History controls into the single window titlebar.
-		if !detached {
-			ui.Row().Height(aiTitleRow).PadX(aiPad).Gap(4).Items(ui.Center).Children(func() {
-				ui.Icon(lucideIcons[iconBot]).Color(pal.accent).MarginSides(0, 4, 0, 0)
-				ui.Text(m.Title).FontSize(metrics.FontSizeM).Bold().Color(pal.text).LineHeight(22).Grow(1)
+		// The tab row: one tab per open conversation. Detached windows keep the
+		// strip here and their New/History controls in the unified titlebar.
+		ui.Row().Height(aiTitleRow).PadX(aiPad).Gap(4).Items(ui.Center).Children(func() {
+			if !detached {
+				ui.Icon(lucideIcons[iconBot]).Color(pal.accent).MarginSides(0, 4, 0, 0).Shrink(0)
+			}
+			state.declareAITabStrip()
+			if !detached {
 				state.declareAIFindButton(barToolSize)
 				panel.body.newChat = state.declareIconButton(hitAINew, iconPlus, m.NewConversation, false, iconButtonQuiet).Size(barToolSize, barToolSize)
 				panel.body.history = state.declareIconButton(hitAIHistory, iconHistory, m.HistoryTitle, false, historyStyle(panel.history)).Size(barToolSize, barToolSize)
 				panel.body.close = state.declareIconButton(hitAIClose, iconClose, m.Close, false, iconButtonQuiet).Size(barToolSize, barToolSize)
-			})
-		}
+			}
+		})
 		// The way to get a model; once there is one, the message box names it.
 		if s.showSetup {
 			topMargin := float32(0)
@@ -976,6 +978,7 @@ func (state *State) declareAIPanelBody() {
 			state.after(state.toggleAIHistory)
 		case canvas.Clicked(hitAINew):
 			state.after(state.aiNewConversation)
+		case state.aiPanelTabClick(canvas):
 		}
 	}
 }

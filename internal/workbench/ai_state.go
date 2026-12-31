@@ -261,8 +261,18 @@ type aiState struct {
 	desktopMCPHub      *AIHub
 	desktopMCPWindowID int
 	*aiConversation
-	selected        *aiConversation
-	background      []*aiConversation
+	selected   *aiConversation
+	background []*aiConversation
+	// tabs are the conversations the user has open in the assistant's tab
+	// strip, in display order; selected is always one of them.
+	tabs []*aiConversation
+	// promptHistory holds the texts the user sent, most recent first, for the
+	// composer's Up-arrow recall. historyActive is true while stepping through
+	// it, and historyDraft is the draft to restore when stepping back down.
+	promptHistory   []string
+	historyActive   bool
+	historyIndex    int
+	historyDraft    string
 	targetNamespace string // distinguishes stored context across window lifetimes
 	inbox           *aiInbox
 	drained         []func(*State)
@@ -340,7 +350,9 @@ func (ai *aiConversation) replaceItems(items []aiItem) {
 }
 
 func (state *State) initAI() {
-	state.ai.selectConversation(&aiConversation{})
+	first := &aiConversation{}
+	state.ai.selectConversation(first)
+	state.ai.tabs = []*aiConversation{first}
 	state.ai.inbox = &aiInbox{}
 	state.ai.backend = &aiBackend{state: state}
 	state.ai.settings = defaultAISettings()
@@ -1297,6 +1309,8 @@ func (state *State) aiSendRequest(fresh bool, pending *aiPendingRun, answerOnly 
 	if !retry {
 		ai.input = text.Editor{}
 		ai.attachments = nil
+		state.dropPromptHistoryRecall()
+		ai.rememberPrompt(question)
 		state.dropEscalationApprovals()
 		state.aiAppendQuestion(question, targetKey, state.aiConversationTargetLabel(target, extras...))
 		questionRow = len(ai.items) - 1
@@ -2192,7 +2206,7 @@ func (state *State) aiOpenNewComposer(next *aiConversation) {
 	if !ai.busy() && ai.target.ID == "" && len(ai.attachments) == 0 && ai.attaching == 0 {
 		next.input, ai.input = ai.input, text.Editor{}
 	}
-	state.aiSwitchConversation(next)
+	state.aiOpenTab(next)
 }
 
 func (c *aiConversation) composer() aiConversation {
@@ -2237,7 +2251,7 @@ func (state *State) aiOpenConversation(id int64) {
 	state.settleAllAIHistory()
 	ai := &state.ai
 	if live := ai.byID(id); live != nil {
-		state.aiSwitchConversation(live)
+		state.aiOpenTab(live)
 		return
 	}
 	if ai.store == nil || id <= 0 {

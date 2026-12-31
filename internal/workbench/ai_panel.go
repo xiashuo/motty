@@ -1003,6 +1003,18 @@ func (state *State) aiPanelClick(id gfx.ID) bool {
 	ai := &state.ai
 	panel := &ai.panel
 	switch {
+	case id.Scope() == hitAITab:
+		if index, ok := id.In(hitAITab); ok {
+			state.aiSelectTab(index)
+		}
+		return true
+	case id.Scope() == hitAITabClose:
+		if index, ok := id.In(hitAITabClose); ok {
+			if tabs := ai.aiTabs(); index >= 0 && index < len(tabs) {
+				state.aiCloseTab(tabs[index])
+			}
+		}
+		return true
 	case id == hitAIMessageNavigation || id == hitAIMessageNavigationTooltip:
 		if index := state.aiMessageNavigationClickIndex(); index >= 0 && index < len(panel.navRows) {
 			state.jumpAIMessage(panel.navRows[index])
@@ -1930,6 +1942,9 @@ func (state *State) aiPanelKeyGesture(event gfx.KeyEvent) (gfx.EventResult, bool
 		return gfx.EventResult{Handled: true, Repaint: true, Focus: hitAIInput}, true
 	}
 	if event.Target == hitAIInput {
+		if state.aiPromptHistoryKey(event) {
+			return handled, true
+		}
 		// Up, Down, Home, End and the page keys move by the rows the box wrapped to.
 		if movement, extend := components.TextareaMovementForKey(event.Key, event.Modifiers); movement != components.TextareaMoveNone {
 			value := ai.input.String()

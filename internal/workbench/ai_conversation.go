@@ -183,6 +183,9 @@ func (s *State) aiChangeConversation(next *aiConversation, keep bool) {
 	} else {
 		s.routeCancel()
 	}
+	if !slices.Contains(ai.tabs, next) {
+		ai.tabs = append(ai.tabs, next)
+	}
 	ai.selectConversation(next)
 	if old.target.ID != "" {
 		ai.background = slices.DeleteFunc(ai.background, func(c *aiConversation) bool {
@@ -190,6 +193,7 @@ func (s *State) aiChangeConversation(next *aiConversation, keep bool) {
 		})
 	}
 	ai.conversations = nil
+	s.dropPromptHistoryRecall()
 	panel := &ai.panel
 	panel.confirmBound = false
 	panel.targetOpen, panel.addMenu, panel.modelMenu = false, false, false
@@ -203,7 +207,7 @@ func (s *State) aiChangeConversation(next *aiConversation, keep bool) {
 // unsaved result (including history-off), a failed retry or a returned
 // draft available until the user visits or deletes it.
 func (ai *aiState) canRelease(c *aiConversation) bool {
-	if c == ai.selected || c.busy() || c.conv == 0 || c.historyWrite != nil ||
+	if c == ai.selected || ai.isAITab(c) || c.busy() || c.conv == 0 || c.historyWrite != nil ||
 		c.notice != "" || c.needLogin != "" || c.routing.retry != nil || c.hasDraft() || !ai.settings.keepHistory {
 		return false
 	}
