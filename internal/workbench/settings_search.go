@@ -1020,12 +1020,16 @@ func (state *State) eachSettingsEntryWithAI(settings *aiSettings, add func(setti
 	row(settingsBackup, tools.SyncAddServer, addServerDescription)
 	group(settingsBackup, m.SettingsSecSyncStatus, m.SettingsSecSyncStatus, "")
 	row(settingsBackup, tools.SyncAuto, tools.SyncAutoDescription)
+	if state.sync.configured() && state.sync.keepsVersions() {
+		rowSearch(settingsBackup, tools.SyncKeep, tools.SyncKeepDescription, "旧备份 旧版本 历史版本 version history backups")
+	}
 	row(settingsBackup, tools.SyncRunRow, tools.SyncRunNever)
 	tab = settingsTabBackupScope
 	rowSearch(settingsBackup, m.SettingsTabBackupScope, tools.SyncScopeDescription, tools.SyncScopeGroup)
 	row(settingsBackup, tools.SyncScopeHosts, tools.SyncScopeHostsDescription)
 	rowSearch(settingsBackup, tools.SyncScopeSettings, "", "代理 proxy")
 	for _, entry := range [...]struct{ label, description string }{
+		{tools.SyncScopeOutboundProxy, tools.SyncScopeOutboundProxyDescription},
 		{tools.SyncScopeNotes, tools.SyncScopeNotesDescription},
 		{tools.SyncScopeSnippets, ""},
 		{tools.SyncScopeRoutes, ""},

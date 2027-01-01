@@ -519,6 +519,9 @@ func windowAttention(window *app.Window) error {
 	return window.RequestAttention()
 }
 
+// macOS cannot minimize a fullscreen Space or a borderless window spanning displays.
+func supportsFullscreenMinimize(goos string) bool { return goos != "darwin" }
+
 func openWorkbenchWindow(application *app.Application, status *tray, hub *workbench.AIHub, hotkeys *globalToggle, newWindow func() error, background bool, place placement) error {
 	importSource, sourceErr := developmentImportSource(datadir.Current().Dir)
 	if sourceErr != nil {
@@ -822,6 +825,9 @@ func openWorkbenchWindow(application *app.Application, status *tray, hub *workbe
 		state.SetWindow(mainWindow.Frame, func() bool { return !mainWindow.Hidden() && !mainWindow.Closed() })
 		state.SetShortcutCapture(mainWindow.CaptureSystemShortcuts)
 		state.SetFullscreenControl(mainWindow.SetFullscreen)
+		if supportsFullscreenMinimize(runtime.GOOS) {
+			state.SetMinimizeControl(mainWindow.Minimize)
+		}
 		state.SetMonitorControl(mainWindow.Monitors, mainWindow.SetFullscreenAllMonitors)
 		state.SetFullscreenMonitorControl(mainWindow.SetFullscreenOnMonitor)
 		if !elevatedRun {
@@ -888,6 +894,9 @@ func wrapContentWindowIcon(
 // updater replaces the program with a newer release, or is nil when there is
 // nowhere to keep downloads.
 func updater() workbench.Updater {
+	if buildinfo.Windows7Portable {
+		return nil // The ordinary update feed can offer a ZIP that cannot start on Windows 7.
+	}
 	if elevatedRun {
 		return nil // a program that replaces itself does so from the user's copy
 	}

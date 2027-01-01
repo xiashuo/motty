@@ -168,7 +168,21 @@ func writeChangedFields(store *configstore.Store, base *configBase, defaults con
 				return false, true, err
 			}
 		case deviceSettings[change.name]:
-			entries = withoutEntry(entries, configstore.Key{Kind: kindDeviceSetting, ID: change.name})
+			key := configstore.Key{Kind: kindDeviceSetting, ID: change.name}
+			if change.name == "sync_excluded" {
+				if _, opaque := base.opaque[syncExcludedKey]; opaque {
+					return false, true, fmt.Errorf("%s %s: %w", key.Kind, key.ID, configstore.ErrConflict)
+				}
+			}
+			if change.name == "sync_scope_generation" {
+				if _, opaque := base.opaque[syncScopeGenerationKey]; opaque {
+					continue
+				}
+				if _, opaque := base.opaque[syncExcludedKey]; opaque {
+					continue
+				}
+			}
+			entries = withoutEntry(entries, key)
 			entries, err = appendSettingEntry(entries, base, defaults, kindDeviceSetting, change.name, change.value)
 			if err != nil {
 				return false, true, err
@@ -406,6 +420,7 @@ func sameSavedHost(left, right savedHost) bool {
 		left.AutoFullscreen == right.AutoFullscreen && left.FullscreenMonitor == right.FullscreenMonitor &&
 		left.ReconnectOnResize == right.ReconnectOnResize &&
 		left.Chromeless == right.Chromeless && left.TLS == right.TLS &&
+		left.VNCAuthOnly == right.VNCAuthOnly &&
 		left.ColorDepth == right.ColorDepth && left.DesktopEncoding == right.DesktopEncoding &&
 		left.DesktopWidth == right.DesktopWidth && left.DesktopHeight == right.DesktopHeight &&
 		left.DesktopScale == right.DesktopScale &&
